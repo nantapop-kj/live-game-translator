@@ -1,4 +1,4 @@
-.PHONY: run run-mock build test vet
+.PHONY: run run-mock build test cover vet
 
 run:
 	go run ./cmd/translator -config configs/config.json
@@ -11,6 +11,10 @@ build:
 
 test:
 	go test -race ./...
+
+cover:
+	go test -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out
 
 vet:
 	go vet ./...

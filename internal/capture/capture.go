@@ -25,6 +25,6 @@ func New(cfg model.CaptureConfig) (Source, error) {
 	case "gocv":
 		return newGoCV(cfg)
 	default:
-		return nil, fmt.Errorf("unknown capture.source %q", cfg.Source)
+		return nil, fmt.Errorf(`capture.source must be "gocv" or "mock", got %q`, cfg.Source)
 	}
 }

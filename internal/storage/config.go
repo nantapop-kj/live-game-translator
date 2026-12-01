@@ -12,13 +12,13 @@ import (
 
 func LoadConfig(path string) (model.Config, error) {
 	if path == "" {
-		return model.Config{}, errors.New("config path is required")
+		return model.Config{}, errors.New("config file path is empty")
 	}
 
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return model.Config{}, fmt.Errorf("config file not found: %s", path)
+			return model.Config{}, fmt.Errorf("config file %s not found", path)
 		}
 		return model.Config{}, fmt.Errorf("read config file %s: %w", path, err)
 	}
@@ -31,7 +31,7 @@ func LoadConfig(path string) (model.Config, error) {
 	}
 
 	if err := cfg.Validate(); err != nil {
-		return model.Config{}, fmt.Errorf("config file %s: %w", path, err)
+		return model.Config{}, fmt.Errorf("config file %s has %w", path, err)
 	}
 
 	return cfg, nil

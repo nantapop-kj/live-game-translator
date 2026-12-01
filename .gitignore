@@ -12,4 +12,4 @@ coverage.xml
 profile.cov
 go.work.sum
 .env
-bin/
+bin/coverage.out

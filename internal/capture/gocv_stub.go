@@ -9,5 +9,7 @@ import (
 )
 
 func newGoCV(model.CaptureConfig) (Source, error) {
-	return nil, errors.New(`capture.source "gocv" requires building with -tags gocv (and OpenCV installed)`)
+	return nil, errors.New(
+		`capture.source "gocv" is not available in this build: rebuild with -tags gocv (requires OpenCV)`,
+	)
 }
