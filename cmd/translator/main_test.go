@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"image"
 	"log"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/nantapop-kj/live-game-translator/internal/capture"
 	"github.com/nantapop-kj/live-game-translator/internal/model"
+	"github.com/nantapop-kj/live-game-translator/internal/ocr"
 )
 
 type fakeSource struct {
@@ -29,6 +31,36 @@ func (src *fakeSource) Read(context.Context) (capture.Frame, error) {
 
 func (src *fakeSource) Close() error {
 	return nil
+}
+
+type fakeEngine struct {
+	err error
+}
+
+func (eng fakeEngine) Recognize(_ context.Context, input ocr.Input) (string, error) {
+	if eng.err != nil {
+		return "", eng.err
+	}
+
+	return input.Hint, nil
+}
+
+func (eng fakeEngine) Close() error {
+	return nil
+}
+
+func frame(hint string) func() (capture.Frame, error) {
+	return func() (capture.Frame, error) {
+		img := image.NewRGBA(image.Rect(0, 0, 64, 36))
+		return capture.Frame{Img: img, Hint: hint}, nil
+	}
+}
+
+func testConfig() model.Config {
+	cfg := model.DefaultConfig()
+	cfg.Capture.FPS = 1000
+
+	return cfg
 }
 
 func captureLog(t *testing.T) *bytes.Buffer {
@@ -103,7 +135,7 @@ func TestRunWithMockSource(t *testing.T) {
 	}
 
 	out := logs.String()
-	assertContains(t, out, "config loaded from", `"api_key": "***"`, "hint: ", "shutting down")
+	assertContains(t, out, "config loaded from", `"api_key": "***"`, "text: ", "shutting down")
 
 	if strings.Contains(out, "secret") {
 		t.Errorf("log contains the API key:\n%s", out)
@@ -113,6 +145,10 @@ func TestRunWithMockSource(t *testing.T) {
 func TestRunErrors(t *testing.T) {
 	captureLog(t)
 	gocvConfig := writeFile(t, "gocv.json", `{"capture": {"source": "gocv"}}`)
+	tesseractConfig := writeFile(t, "tesseract.json", `{
+		"capture": {"mock_file": "`+writeFile(t, "script.txt", "Hello\n")+`"},
+		"ocr": {"engine": "tesseract"}
+	}`)
 
 	cases := []struct {
 		name string
@@ -122,6 +158,7 @@ func TestRunErrors(t *testing.T) {
 		{"unknown flag", []string{"-nope"}, "flag provided but not defined"},
 		{"missing config", []string{"-config", "missing.json"}, "load config: config file missing.json not found"},
 		{"capture unavailable", []string{"-config", gocvConfig}, "start capture: "},
+		{"ocr unavailable", []string{"-config", tesseractConfig}, "start ocr: "},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -149,7 +186,7 @@ func TestLogConfigWithoutAPIKey(t *testing.T) {
 	assertContains(t, logs.String(), `"api_key": ""`)
 }
 
-func TestReadFramesLogsReadErrors(t *testing.T) {
+func TestReadFramesLogsErrorsAndKeepsGoing(t *testing.T) {
 	logs := captureLog(t)
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -158,9 +195,7 @@ func TestReadFramesLogsReadErrors(t *testing.T) {
 			func() (capture.Frame, error) {
 				return capture.Frame{}, errors.New("device busy")
 			},
-			func() (capture.Frame, error) {
-				return capture.Frame{Hint: "hi"}, nil
-			},
+			frame("  Stay\nclose. "),
 			func() (capture.Frame, error) {
 				cancel()
 				return capture.Frame{}, context.Canceled
@@ -168,7 +203,21 @@ func TestReadFramesLogsReadErrors(t *testing.T) {
 		},
 	}
 
-	readFrames(ctx, src, time.Millisecond)
+	readFrames(ctx, src, fakeEngine{}, testConfig())
 
-	assertContains(t, logs.String(), "read frame: device busy", `hint: "hi"`, "shutting down")
+	assertContains(t, logs.String(), "read frame: device busy", `text: "Stay close."`, "shutting down")
+}
+
+func TestReadFramesLogsRecognizeErrors(t *testing.T) {
+	logs := captureLog(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	src := &fakeSource{reads: []func() (capture.Frame, error){frame("Hello")}}
+	eng := fakeEngine{err: errors.New("engine crashed")}
+
+	readFrames(ctx, src, eng, testConfig())
+
+	assertContains(t, logs.String(), "recognize text: engine crashed", "shutting down")
 }

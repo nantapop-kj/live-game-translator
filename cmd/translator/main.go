@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/nantapop-kj/live-game-translator/internal/capture"
+	"github.com/nantapop-kj/live-game-translator/internal/imgproc"
 	"github.com/nantapop-kj/live-game-translator/internal/model"
+	"github.com/nantapop-kj/live-game-translator/internal/ocr"
 	"github.com/nantapop-kj/live-game-translator/internal/storage"
 )
 
@@ -55,7 +57,13 @@ func run(ctx context.Context, args []string) error {
 	}
 	defer src.Close()
 
-	readFrames(ctx, src, cfg.Interval())
+	eng, err := ocr.New(cfg.OCR)
+	if err != nil {
+		return fmt.Errorf("start ocr: %w", err)
+	}
+	defer eng.Close()
+
+	readFrames(ctx, src, eng, cfg)
 
 	return nil
 }
@@ -71,8 +79,8 @@ func logConfig(path string, cfg model.Config) {
 	log.Printf("interval=%s stable_for=%s timeout=%s", cfg.Interval(), cfg.StableFor(), cfg.Timeout())
 }
 
-func readFrames(ctx context.Context, src capture.Source, interval time.Duration) {
-	ticker := time.NewTicker(interval)
+func readFrames(ctx context.Context, src capture.Source, eng ocr.Engine, cfg model.Config) {
+	ticker := time.NewTicker(cfg.Interval())
 	defer ticker.Stop()
 
 	for {
@@ -83,16 +91,33 @@ func readFrames(ctx context.Context, src capture.Source, interval time.Duration)
 		case <-ticker.C:
 		}
 
-		frame, err := src.Read(ctx)
+		text, err := readText(ctx, src, eng, cfg)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
 				log.Println("shutting down")
 				return
 			}
-			log.Printf("read frame: %v", err)
+			log.Print(err)
 			continue
 		}
 
-		log.Printf("hint: %q", frame.Hint)
+		log.Printf("text: %q", text)
 	}
+}
+
+func readText(ctx context.Context, src capture.Source, eng ocr.Engine, cfg model.Config) (string, error) {
+	frame, err := src.Read(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read frame: %w", err)
+	}
+
+	gray := imgproc.Crop(frame.Img, cfg.Capture.ROI)
+	img := imgproc.Prepare(gray, cfg.OCR.Scale, cfg.OCR.Threshold, cfg.OCR.Invert)
+
+	raw, err := eng.Recognize(ctx, ocr.Input{Img: img, Hint: frame.Hint})
+	if err != nil {
+		return "", fmt.Errorf("recognize text: %w", err)
+	}
+
+	return ocr.Clean(raw), nil
 }
