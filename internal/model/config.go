@@ -20,6 +20,7 @@ type CaptureConfig struct {
 	Width    int    `json:"width"`
 	Height   int    `json:"height"`
 	FPS      int    `json:"fps"`
+	MockFile string `json:"mock_file"`
 	ROI      ROI    `json:"roi"`
 }
 
@@ -114,6 +115,9 @@ func (cfg Config) Validate() error {
 	}
 	if c.FPS <= 0 {
 		add("capture.fps must be > 0, got %d", c.FPS)
+	}
+	if c.Source == "mock" && c.MockFile == "" {
+		add("capture.mock_file is required when capture.source is \"mock\"")
 	}
 	roi := c.ROI
 	if roi.W <= 0 || roi.H <= 0 || roi.X < 0 || roi.Y < 0 || roi.X+roi.W > 1 || roi.Y+roi.H > 1 {

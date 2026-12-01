@@ -1,0 +1,9 @@
+{
+  "capture": {
+    "source": "mock",
+    "mock_file": "configs/mock_script.txt"
+  },
+  "ocr": {
+    "engine": "mock"
+  }
+}

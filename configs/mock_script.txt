@@ -1,5 +1,5 @@
-Aloy, you need to see this. The machines are acting strange.
-I know. Something is corrupting them from the inside.
-Use your Focus to scan the area. There might be a clue.
-Be careful out there. The storm is coming fast.
-Aloy, you need to see this. The machines are acting strange.
+# Mock dialogue script: one line = one dialogue box. Lines starting with # are ignored.
+Captain, the signal from the old tower just went dark.
+Then someone cut the line. Gather the team and meet me at the gate.
+Bring a lantern. The tunnels under the city are flooded again.
+Stay close and keep quiet. We are not alone down here.
