@@ -1,0 +1,35 @@
+{
+  "capture": {
+    "source": "gocv",
+    "device_id": 0,
+    "width": 1920,
+    "height": 1080,
+    "fps": 8,
+    "roi": { "x": 0.10, "y": 0.72, "w": 0.80, "h": 0.22 }
+  },
+  "ocr": {
+    "engine": "tesseract",
+    "lang": "eng",
+    "scale": 2,
+    "threshold": 150,
+    "invert": false,
+    "diff_ratio": 0
+  },
+  "stabilize": {
+    "stable_ms": 300,
+    "min_chars": 3
+  },
+  "translate": {
+    "endpoint": "",
+    "api_key": "",
+    "timeout_ms": 15000,
+    "stream": true,
+    "context_lines": 3,
+    "cache_size": 2000,
+    "glossary": {}
+  },
+  "overlay": {
+    "addr": ":8090",
+    "settings_file": "configs/settings.json"
+  }
+}
